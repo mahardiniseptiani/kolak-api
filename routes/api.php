@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ItemController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // ===== Publik (tanpa login) =====
 Route::post('/register', [AuthController::class, 'register']);
@@ -14,6 +15,21 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/items', [ItemController::class, 'index']);
 Route::get('/items/{id}', [ItemController::class, 'show'])->whereNumber('id');
+
+// Foto lewat /api/media agar ikut aturan CORS (dipakai Flutter web)
+Route::get('/media/{folder}/{filename}', function (string $folder, string $filename) {
+    if (!in_array($folder, ['items', 'profiles'], true)) {
+        abort(404);
+    }
+
+    $path = $folder . '/' . basename($filename);
+
+    if (!Storage::disk('public')->exists($path)) {
+        abort(404);
+    }
+
+    return Storage::disk('public')->response($path);
+})->where('filename', '[A-Za-z0-9._-]+');
 
 // ===== Wajib login (Sanctum) =====
 Route::middleware('auth:sanctum')->group(function () {
