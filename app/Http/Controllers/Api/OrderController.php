@@ -142,12 +142,46 @@ class OrderController extends Controller
         return $this->transition($request, $id, 'seller', 'diajukan', 'ditolak', 'tersedia', 'Pesanan ditolak');
     }
 
-    // PUT /api/orders/{id}/cancel : pembeli membatalkan, barang tersedia lagi
+        // PUT /api/orders/{id}/cancel : batal. Pembeli saat 'diajukan';
+    // pembeli atau penjual saat 'diproses'. Barang tersedia lagi.
     public function cancel(Request $request, $id)
     {
-        return $this->transition($request, $id, 'buyer', 'diajukan', 'dibatalkan', 'tersedia', 'Pesanan dibatalkan');
-    }
+        $user = $request->user();
 
+        [$status, $message, $order] = DB::transaction(function () use ($id, $user) {
+            $order = Order::lockForUpdate()->find($id);
+
+            if (!$order) {
+                return [404, 'Pesanan tidak ditemukan', null];
+            }
+
+            $isBuyer  = (int) $order->buyer_id === (int) $user->id;
+            $isSeller = (int) $order->seller_id === (int) $user->id;
+
+            if (!$isBuyer && !$isSeller) {
+                return [403, 'Anda tidak berhak mengubah pesanan ini', null];
+            }
+
+            $allowed = ($order->status === 'diajukan' && $isBuyer)
+                || $order->status === 'diproses';
+
+            if (!$allowed) {
+                return [409, "Pesanan berstatus {$order->status}, tidak bisa dibatalkan", null];
+            }
+
+            $order->update(['status' => 'dibatalkan']);
+            Item::where('id', $order->item_id)->update(['status' => 'tersedia']);
+
+            return [200, 'Pesanan dibatalkan', $order];
+        });
+
+        if ($order) {
+            $order->load($this->relations());
+        }
+
+        return $this->respond($status === 200, $message, $order, $status);
+    }
+    
     // PUT /api/orders/{id}/complete : penjual menandai selesai, barang terjual
     public function complete(Request $request, $id)
     {

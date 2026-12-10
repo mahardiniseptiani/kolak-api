@@ -173,7 +173,6 @@ class ItemController extends Controller
             'description' => 'sometimes|required|string',
             'price'       => 'sometimes|required|integer|min:0',
             'condition'   => 'sometimes|required|in:seperti_baru,baik,layak_pakai',
-            'status'      => 'sometimes|required|in:tersedia,dipesan,terjual',
             'area'        => 'nullable|string|max:255',
             'latitude'    => 'nullable|numeric|between:-90,90',
             'longitude'   => 'nullable|numeric|between:-180,180',
